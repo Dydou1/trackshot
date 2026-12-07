@@ -19,8 +19,12 @@
     <div id="hud" hidden>
       <span id="hud-time">30.0</span>
       <span id="hud-info"></span>
+      <span id="hud-label"></span>
     </div>
-    <div id="countdown" hidden></div>
+    <div id="countdown" hidden>
+      <strong id="countdown-num"></strong>
+      <span id="countdown-label"></span>
+    </div>
 
     <!-- Menu principal -->
     <section id="menu" class="overlay">
@@ -42,9 +46,10 @@
             <label>DPI de ta souris
               <input id="dpi" type="number" step="50" min="100" max="32000" required />
             </label>
-            <label>FOV horizontal (confort visuel)
+            <label>FOV horizontal 16:9 (confort visuel, sans effet sur le cm/360)
               <input id="fov" type="number" step="1" min="60" max="140" required />
             </label>
+            <p id="fov-note" class="note"></p>
             <p id="game-note" class="note"></p>
             <div class="cm360">
               <span>Ton cm/360</span>
@@ -55,17 +60,25 @@
 
           <div class="card">
             <h2>2. Choisis un exercice</h2>
+            <button class="mode finder" data-mode="finder" type="button">
+              <strong>★ Assistant : trouve ta sensibilité idéale</strong>
+              <span>Environ 8 minutes. L'app te fait tester plusieurs sensibilités à l'aveugle, affine autour des meilleures, puis te recommande la tienne.</span>
+            </button>
             <div class="modes">
               <button class="mode" data-mode="flick" type="button">
                 <strong>Flick</strong>
-                <span>Touche le plus vite possible les cibles qui apparaissent. Détecte si tu dépasses ou si tu t'arrêtes trop tôt.</span>
+                <span>Touche vite des cibles éloignées. Détecte si tu dépasses ou si tu t'arrêtes trop tôt.</span>
+              </button>
+              <button class="mode" data-mode="precision" type="button">
+                <strong>Micro-précision</strong>
+                <span>Petites cibles rapprochées : mesure ton contrôle fin.</span>
               </button>
               <button class="mode" data-mode="tracking" type="button">
                 <strong>Tracking</strong>
-                <span>Garde ton viseur sur une cible qui change de direction. Mesure si tu es en avance ou en retard.</span>
+                <span>Suis une cible qui change de direction. Mesure si tu es en avance ou en retard.</span>
               </button>
             </div>
-            <p class="note">Sessions de 30 s · <kbd>Échap</kbd> pour mettre en pause.</p>
+            <p class="note">Exercices de 30 s · <kbd>Échap</kbd> pour mettre en pause.</p>
 
             <h2>Équivalences dans les jeux</h2>
             <table id="conversions" class="table"></table>
@@ -83,7 +96,8 @@
     <section id="ready" class="overlay" hidden>
       <div class="panel small">
         <h2 id="ready-title">Prêt ?</h2>
-        <p>Clique n'importe où pour verrouiller la souris et lancer l'exercice.</p>
+        <p id="ready-text"></p>
+        <p>Clique n'importe où pour verrouiller la souris et commencer.</p>
         <p class="note" id="ready-error"></p>
         <button id="ready-back" class="ghost" type="button">Retour</button>
       </div>
@@ -113,6 +127,39 @@
           <button id="results-apply" type="button">Appliquer la suggestion et rejouer</button>
           <button id="results-retry" class="secondary" type="button">Rejouer</button>
           <button id="results-menu" class="ghost" type="button">Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Résultats de l'assistant -->
+    <section id="finder-results" class="overlay" hidden>
+      <div class="panel">
+        <header class="results-head">
+          <h2>Ta sensibilité idéale</h2>
+          <span id="finder-confidence" class="badge"></span>
+        </header>
+        <div class="finder-main">
+          <div class="cm360">
+            <span>cm/360 recommandé</span>
+            <strong id="finder-cm360">–</strong>
+            <small id="finder-sens"></small>
+          </div>
+          <div id="finder-message" class="diagnosis"></div>
+        </div>
+        <div class="card">
+          <h2>Score selon la sensibilité</h2>
+          <div id="finder-chart"></div>
+          <p class="note" id="finder-range"></p>
+        </div>
+        <div class="card">
+          <h2>À régler dans tes jeux</h2>
+          <table id="finder-conversions" class="table"></table>
+        </div>
+        <p class="note" id="finder-adopt-done" role="status"></p>
+        <div class="actions">
+          <button id="finder-adopt" type="button">Adopter cette sensibilité</button>
+          <button id="finder-restart" class="secondary" type="button">Recommencer</button>
+          <button id="finder-menu" class="ghost" type="button">Menu</button>
         </div>
       </div>
     </section>

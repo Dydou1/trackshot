@@ -11,6 +11,9 @@ export interface Game {
   inputLabel: string;
   unit?: string;
   note?: string;
+  /** FOV horizontal équivalent en 16:9 (préréglage), et sa source. */
+  fov?: number;
+  fovNote?: string;
 }
 
 export const GAMES: Game[] = [
@@ -20,6 +23,8 @@ export const GAMES: Game[] = [
     yaw: 0.07,
     decimals: 3,
     inputLabel: 'Sensibilité Valorant',
+    fov: 103,
+    fovNote: 'FOV fixe de Valorant.',
   },
   {
     id: 'fortnite',
@@ -30,6 +35,8 @@ export const GAMES: Game[] = [
     unit: '%',
     inputLabel: 'Sensibilité X Fortnite (en %, ex. 8.0)',
     note: 'Valeur « Sensibilité X » en pourcentage. Pense à régler Y identique.',
+    fov: 80,
+    fovNote: 'FOV fixe de Fortnite (80 en horizontal).',
   },
   {
     id: 'cod',
@@ -38,6 +45,8 @@ export const GAMES: Game[] = [
     decimals: 2,
     inputLabel: 'Sensibilité Call of Duty',
     note: 'Sensibilité souris de base, multiplicateurs ADS non pris en compte.',
+    fov: 103,
+    fovNote: 'Valeur courante : remplace-la par ton FOV en jeu (il est horizontal).',
   },
   {
     id: 'battlefield',
@@ -45,6 +54,8 @@ export const GAMES: Game[] = [
     decimals: 1,
     inputLabel: 'cm/360 affiché dans les options du jeu',
     note: "La sensibilité de Battlefield n'est pas linéaire : utilise l'affichage cm/360 intégré au jeu.",
+    fov: 110,
+    fovNote: 'Valeur recommandée par EA : remplace-la par ton FOV en jeu (horizontal, de 85 à 120).',
   },
   {
     id: 'cs2',
@@ -52,6 +63,8 @@ export const GAMES: Game[] = [
     yaw: 0.022,
     decimals: 2,
     inputLabel: 'Sensibilité CS2',
+    fov: 106,
+    fovNote: 'FOV fixe de CS2 (90 en 4:3, soit 106 en 16:9).',
   },
   {
     id: 'apex',
@@ -59,6 +72,8 @@ export const GAMES: Game[] = [
     yaw: 0.022,
     decimals: 2,
     inputLabel: 'Sensibilité Apex Legends',
+    fov: 106,
+    fovNote: "FOV par défaut d'Apex (90 en jeu, mesuré en 4:3, soit 106 en 16:9).",
   },
   {
     id: 'overwatch',
@@ -66,6 +81,8 @@ export const GAMES: Game[] = [
     yaw: 0.0066,
     decimals: 2,
     inputLabel: 'Sensibilité Overwatch 2',
+    fov: 103,
+    fovNote: "FOV par défaut d'Overwatch 2.",
   },
   {
     id: 'custom',

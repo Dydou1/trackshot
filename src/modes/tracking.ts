@@ -22,7 +22,10 @@ export class TrackingMode implements GameMode {
   private lastChange = 0;
   private startT = 0;
 
-  constructor(private readonly engine: Engine) {
+  constructor(
+    private readonly engine: Engine,
+    private readonly durationS: number = SESSION_DURATION_S,
+  ) {
     this.target = engine.createTarget(RADIUS_DEG, COLOR_OFF);
     this.target.setAngles(0, 2);
   }
@@ -68,7 +71,7 @@ export class TrackingMode implements GameMode {
   }
 
   timeLeft(t: number): number {
-    return Math.max(0, SESSION_DURATION_S - (t - this.startT));
+    return Math.max(0, this.durationS - (t - this.startT));
   }
 
   hud(): string {

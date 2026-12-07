@@ -47,3 +47,22 @@ describe('conversions entre jeux', () => {
     expect(rows.find((r) => r.game.id === 'battlefield')?.text).toContain('35.0 cm/360');
   });
 });
+
+describe('préréglages de FOV', () => {
+  it('chaque jeu (hors cm/360 direct) a un FOV plausible et sa source', () => {
+    for (const id of ['valorant', 'fortnite', 'cod', 'battlefield', 'cs2', 'apex', 'overwatch']) {
+      const g = getGame(id);
+      expect(g.fov).toBeGreaterThanOrEqual(60);
+      expect(g.fov).toBeLessThanOrEqual(140);
+      expect(g.fovNote).toBeTruthy();
+    }
+    expect(getGame('custom').fov).toBeUndefined();
+  });
+
+  it('CS2 et Apex : 90° en 4:3 correspondent bien à ~106° en 16:9', () => {
+    const DEG = Math.PI / 180;
+    const hfov169 = (2 * Math.atan(Math.tan((90 * DEG) / 2) * (16 / 9) / (4 / 3))) / DEG;
+    expect(Math.round(hfov169)).toBe(getGame('cs2').fov);
+    expect(Math.round(hfov169)).toBe(getGame('apex').fov);
+  });
+});
