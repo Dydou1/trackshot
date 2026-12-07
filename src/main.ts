@@ -1,18 +1,33 @@
 import './style.css';
 import { $, h, show } from './dom';
 import { Engine } from './engine/engine';
+import { FINDER_SEGMENTS, MAX_TRIALS, PHASE_LABELS, SEGMENT_DURATION_S, SensitivityFinder, type FinderResult, type FinderTrial } from './finder/finder';
 import { cm360ToInput, convertAll, GAMES, getGame, inputToCm360 } from './games';
-import { FlickMode } from './modes/flick';
-import { TrackingMode } from './modes/tracking';
-import type { GameMode, ModeId, ModeResult } from './modes/types';
+import { createMode } from './modes/factory';
+import { MODE_NAMES, SESSION_DURATION_S, type GameMode, type ModeId, type ModeResult } from './modes/types';
 import { isPositiveNumber } from './sens';
 import { Sfx } from './sfx';
-import { loadHistory, loadSettings, pushHistory, saveSettings, type Settings } from './storage';
+import { loadHistory, loadSettings, pushHistory, saveSettings, type HistoryMode, type Settings } from './storage';
+import { renderFinderResults } from './ui/finder-results';
 
-type State = 'menu' | 'ready' | 'countdown' | 'running' | 'paused' | 'results';
+type State = 'menu' | 'ready' | 'countdown' | 'running' | 'paused' | 'results' | 'finder-results';
+type SessionKind = ModeId | 'finder';
+
+/** Un essai = une sensibilité + un enchaînement d'exercices. */
+interface Segment {
+  modeId: ModeId;
+  durationS: number;
+}
+interface PlannedTrial {
+  cm360: number;
+  segments: Segment[];
+  label: string;
+  finderTrial?: FinderTrial;
+}
 
 const COUNTDOWN_S = 3;
-const MODE_NAMES: Record<ModeId, string> = { flick: 'Flick', tracking: 'Tracking' };
+const SEGMENT_GAP_S = 1.5;
+const HISTORY_NAMES: Record<HistoryMode, string> = { ...MODE_NAMES, finder: 'Assistant' };
 const VERDICT_LABELS = { high: 'Trop haute', low: 'Trop basse', balanced: 'Équilibrée', unknown: '–' };
 
 // ---------------------------------------------------------------- éléments
@@ -23,16 +38,25 @@ const screens = {
   ready: $('ready'),
   paused: $('paused'),
   results: $('results'),
+  finderResults: $('finder-results'),
 };
 const hud = $('hud');
 const hudTime = $('hud-time');
 const hudInfo = $('hud-info');
+const hudLabel = $('hud-label');
 const countdownEl = $('countdown');
+const countdownNum = $('countdown-num');
+const countdownLabel = $('countdown-label');
 
 const gameSelect = $<HTMLSelectElement>('game');
 const valueInput = $<HTMLInputElement>('value');
 const dpiInput = $<HTMLInputElement>('dpi');
 const fovInput = $<HTMLInputElement>('fov');
+
+/** Évite de réécrire le DOM à chaque image quand le texte n'a pas changé. */
+function setText(el: HTMLElement, value: string): void {
+  if (el.textContent !== value) el.textContent = value;
+}
 
 // ---------------------------------------------------------------- état
 const engine = new Engine(canvas);
@@ -40,11 +64,16 @@ const sfx = new Sfx();
 const settings: Settings = loadSettings();
 let state: State = 'menu';
 let pausedFrom: 'countdown' | 'running' = 'running';
-let modeId: ModeId = 'flick';
+let sessionKind: SessionKind = 'flick';
+let finder: SensitivityFinder | null = null;
+let trial: PlannedTrial | null = null;
+let segmentIndex = 0;
+let segmentResults: ModeResult[] = [];
 let mode: GameMode | null = null;
 let clock = 0;
 let countdownEnd = 0;
 let lastResult: ModeResult | null = null;
+let lastFinderResult: FinderResult | null = null;
 
 function currentCm360(): number {
   return inputToCm360(getGame(settings.gameId), settings.value, settings.dpi);
@@ -60,6 +89,7 @@ function setState(next: State): void {
   show(screens.ready, next === 'ready');
   show(screens.paused, next === 'paused');
   show(screens.results, next === 'results');
+  show(screens.finderResults, next === 'finder-results');
   show(hud, next === 'countdown' || next === 'running');
   show(countdownEl, next === 'countdown');
 }
@@ -77,10 +107,14 @@ function initMenu(): void {
     // On garde le même cm/360 en changeant de jeu de référence.
     const cm360 = currentCm360();
     settings.gameId = gameSelect.value;
+    const game = getGame(settings.gameId);
     if (settingsValid()) {
-      const game = getGame(settings.gameId);
       settings.value = Number(cm360ToInput(game, cm360, settings.dpi).toFixed(game.decimals + 1));
       valueInput.value = String(settings.value);
+    }
+    if (game.fov) {
+      settings.fov = game.fov;
+      fovInput.value = String(game.fov);
     }
     onSettingsChange();
   });
@@ -92,8 +126,8 @@ function initMenu(): void {
       onSettingsChange();
     });
   }
-  document.querySelectorAll<HTMLButtonElement>('button.mode').forEach((btn) => {
-    btn.addEventListener('click', () => prepare(btn.dataset.mode as ModeId));
+  document.querySelectorAll<HTMLButtonElement>('button[data-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => prepare(btn.dataset.mode as SessionKind));
   });
 
   onSettingsChange();
@@ -104,9 +138,10 @@ function onSettingsChange(): void {
   const game = getGame(settings.gameId);
   $('value-label').textContent = game.inputLabel;
   $('game-note').textContent = game.note ?? '';
+  $('fov-note').textContent = game.fovNote ?? '';
 
   const valid = settingsValid();
-  document.querySelectorAll<HTMLButtonElement>('button.mode').forEach((b) => (b.disabled = !valid));
+  document.querySelectorAll<HTMLButtonElement>('button[data-mode]').forEach((b) => (b.disabled = !valid));
   const table = $('conversions');
   table.replaceChildren();
   if (!valid) {
@@ -129,69 +164,138 @@ function renderHistory(): void {
     h('tr', {}, ['Date', 'Exercice', 'cm/360', 'Score', 'Sensibilité'].map((t) => h('th', { text: t }))),
   );
   for (const e of entries) {
+    const isFinder = e.mode === 'finder';
     table.append(
       h('tr', {}, [
         h('td', { text: new Date(e.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) }),
-        h('td', { text: MODE_NAMES[e.mode] ?? '?' }),
-        h('td', { text: Number(e.cm360).toFixed(1) }),
-        h('td', { text: String(Number(e.score)) }),
-        h('td', { text: VERDICT_LABELS[e.verdict] ?? '–' }),
+        h('td', { text: HISTORY_NAMES[e.mode] }),
+        h('td', { text: e.cm360.toFixed(1) }),
+        h('td', { text: isFinder ? '–' : String(e.score) }),
+        h('td', { text: isFinder ? 'Recommandée' : VERDICT_LABELS[e.verdict] }),
       ]),
     );
   }
 }
 
 // ---------------------------------------------------------------- session
-function prepare(id: ModeId): void {
+function prepare(kind: SessionKind): void {
   if (!settingsValid()) return;
-  modeId = id;
-  engine.setSensitivity(currentCm360(), settings.dpi);
+  sessionKind = kind;
+  finder = kind === 'finder' ? new SensitivityFinder(currentCm360()) : null;
   engine.setHorizontalFov(settings.fov);
-  $('ready-title').textContent = `${MODE_NAMES[id]} · ${currentCm360().toFixed(1)} cm/360`;
+  if (finder) {
+    $('ready-title').textContent = 'Assistant de sensibilité';
+    $('ready-text').textContent =
+      `Jusqu'à ${MAX_TRIALS} essais de 30 s (flick, micro-précision, tracking), soit environ 8 minutes. ` +
+      'Les sensibilités testées sont masquées : joue naturellement et donne ton maximum à chaque essai.';
+  } else {
+    $('ready-title').textContent = `${MODE_NAMES[kind as ModeId]} · ${currentCm360().toFixed(1)} cm/360`;
+    $('ready-text').textContent = 'Session de 30 secondes.';
+  }
   $('ready-error').textContent = '';
   setState('ready');
 }
 
-async function requestLock(errorEl: HTMLElement): Promise<void> {
-  sfx.unlock();
-  try {
-    await engine.lock();
-    errorEl.textContent = '';
-  } catch {
-    // Chrome refuse un nouveau verrouillage juste après un Échap.
-    errorEl.textContent = 'Le navigateur a refusé le verrouillage. Patiente une seconde puis reclique.';
+/** Essai suivant : celui de l'assistant, ou l'unique essai d'un exercice simple. */
+function planTrial(): PlannedTrial | null {
+  if (!finder) {
+    const id = sessionKind as ModeId;
+    return { cm360: currentCm360(), segments: [{ modeId: id, durationS: SESSION_DURATION_S }], label: MODE_NAMES[id] };
   }
+  const t = finder.next();
+  if (!t) return null;
+  return {
+    cm360: t.cm360,
+    segments: FINDER_SEGMENTS.map((modeId) => ({ modeId, durationS: SEGMENT_DURATION_S })),
+    label: `Essai ${t.index}/${MAX_TRIALS} max · ${PHASE_LABELS[t.phase]}`,
+    finderTrial: t,
+  };
 }
 
-function startSession(): void {
+function beginTrial(next: PlannedTrial): void {
+  trial = next;
+  engine.setSensitivity(next.cm360, settings.dpi);
+  segmentIndex = 0;
+  segmentResults = [];
+  startSegment(COUNTDOWN_S);
+}
+
+function startSegment(countdownS: number): void {
+  if (!trial) return;
+  const seg = trial.segments[segmentIndex];
   mode?.dispose();
   engine.resetView();
-  mode = modeId === 'flick' ? new FlickMode(engine) : new TrackingMode(engine);
-  countdownEnd = clock + COUNTDOWN_S;
+  mode = createMode(seg.modeId, engine, seg.durationS);
+  countdownEnd = clock + countdownS;
+  const label = finder ? `${trial.label} — ${MODE_NAMES[seg.modeId]}` : trial.label;
+  countdownLabel.textContent = label;
+  hudLabel.textContent = label;
   hudInfo.textContent = engine.rawInput ? 'Entrée brute activée' : 'Entrée standard (accélération OS possible)';
   setState('countdown');
 }
 
-function finishSession(): void {
-  if (!mode) return;
-  lastResult = mode.result();
+function endSegment(): void {
+  if (!mode || !trial) return;
+  segmentResults.push(mode.result());
   mode.dispose();
   mode = null;
+  segmentIndex++;
+  if (segmentIndex < trial.segments.length) startSegment(SEGMENT_GAP_S);
+  else endTrial();
+}
+
+function endTrial(): void {
+  if (!trial) return;
+  if (!finder) {
+    finishSingle(segmentResults[0]);
+    return;
+  }
+  if (trial.finderTrial) finder.record(trial.finderTrial, Object.fromEntries(segmentResults.map((r) => [r.mode, r.score])));
+  const next = planTrial();
+  if (next) beginTrial(next);
+  else finishFinder();
+}
+
+function finishSingle(r: ModeResult): void {
+  trial = null;
+  lastResult = r;
   setState('results');
   engine.unlock();
   pushHistory({
     date: new Date().toISOString(),
-    mode: lastResult.mode,
-    score: lastResult.score,
+    mode: r.mode,
+    score: r.score,
     cm360: currentCm360(),
-    verdict: lastResult.diagnosis.verdict,
+    verdict: r.diagnosis.verdict,
   });
-  renderResults(lastResult);
+  renderResults(r);
+}
+
+function finishFinder(): void {
+  if (!finder) return;
+  const r = finder.result();
+  finder = null;
+  trial = null;
+  lastFinderResult = r;
+  setState('finder-results');
+  engine.unlock();
+  pushHistory({
+    date: new Date().toISOString(),
+    mode: 'finder',
+    score: 0,
+    cm360: r.recommendedCm360,
+    // Le verdict qualifie la sensibilité de départ.
+    verdict: r.recommendedFactor > 1.03 ? 'low' : r.recommendedFactor < 1 / 1.03 ? 'high' : 'balanced',
+  });
+  $('finder-adopt-done').textContent = '';
+  renderFinderResults(r, getGame(settings.gameId), settings.dpi);
 }
 
 function quitToMenu(): void {
   mode?.dispose();
   mode = null;
+  finder = null;
+  trial = null;
   engine.unlock();
   engine.resetView();
   renderHistory();
@@ -218,20 +322,42 @@ function renderResults(r: ModeResult): void {
     const unit = game.yaw ? (game.unit ? ` ${game.unit}` : '') : ' cm/360';
     apply.textContent = `Essayer ${next.toFixed(game.decimals + 1)}${unit} et rejouer`;
   }
-  $('results-input').textContent = `Réglage testé : ${settings.value}${game.unit ? ' ' + game.unit : ''} (${game.name}) à ${settings.dpi} DPI.`;
+  $('results-input').textContent =
+    `Réglage testé : ${settings.value}${game.unit ? ' ' + game.unit : ''} (${game.name}) à ${settings.dpi} DPI.`;
+}
+
+function setCm360(cm360: number): void {
+  const game = getGame(settings.gameId);
+  settings.value = Number(cm360ToInput(game, cm360, settings.dpi).toFixed(game.decimals + 1));
+  valueInput.value = String(settings.value);
+  onSettingsChange();
 }
 
 function applySuggestion(): void {
   if (!lastResult) return;
-  const game = getGame(settings.gameId);
-  const cm360 = currentCm360() * lastResult.diagnosis.cm360Factor;
-  settings.value = Number(cm360ToInput(game, cm360, settings.dpi).toFixed(game.decimals + 1));
-  valueInput.value = String(settings.value);
-  onSettingsChange();
-  prepare(modeId);
+  setCm360(currentCm360() * lastResult.diagnosis.cm360Factor);
+  prepare(sessionKind);
+}
+
+function adoptFinderResult(): void {
+  if (!lastFinderResult) return;
+  setCm360(lastFinderResult.recommendedCm360);
+  $('finder-adopt-done').textContent =
+    'Sensibilité enregistrée dans tes réglages. Pense à la reporter dans ton jeu (valeurs ci-dessus).';
 }
 
 // ---------------------------------------------------------------- événements
+async function requestLock(errorEl: HTMLElement): Promise<void> {
+  sfx.unlock();
+  try {
+    await engine.lock();
+    errorEl.textContent = '';
+  } catch {
+    // Chrome refuse un nouveau verrouillage juste après un Échap.
+    errorEl.textContent = 'Le navigateur a refusé le verrouillage. Patiente une seconde puis reclique.';
+  }
+}
+
 screens.ready.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('button')) return;
   void requestLock($('ready-error'));
@@ -240,16 +366,23 @@ screens.paused.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('button')) return;
   void requestLock($('paused-error'));
 });
-$('ready-back').addEventListener('click', () => setState('menu'));
+$('ready-back').addEventListener('click', quitToMenu);
 $('paused-quit').addEventListener('click', quitToMenu);
-$('results-retry').addEventListener('click', () => prepare(modeId));
+$('results-retry').addEventListener('click', () => prepare(sessionKind));
 $('results-menu').addEventListener('click', quitToMenu);
 $('results-apply').addEventListener('click', applySuggestion);
+$('finder-adopt').addEventListener('click', adoptFinderResult);
+$('finder-restart').addEventListener('click', () => prepare('finder'));
+$('finder-menu').addEventListener('click', quitToMenu);
 
 document.addEventListener('pointerlockchange', () => {
   if (engine.isLocked) {
-    if (state === 'ready') startSession();
-    else if (state === 'paused') setState(pausedFrom);
+    if (state === 'ready') {
+      const first = planTrial();
+      if (first) beginTrial(first);
+    } else if (state === 'paused') {
+      setState(pausedFrom);
+    }
   } else if (state === 'countdown' || state === 'running') {
     pausedFrom = state;
     $('paused-error').textContent = '';
@@ -276,11 +409,12 @@ function frame(now: number): void {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
 
-  if (state === 'countdown' && mode) {
+  if (state === 'countdown' && mode && trial) {
     clock += dt;
     const remaining = countdownEnd - clock;
-    countdownEl.textContent = String(Math.ceil(remaining));
-    hudTime.textContent = '30.0';
+    setText(countdownNum, String(Math.max(1, Math.ceil(remaining))));
+    // Le mode n'a pas encore démarré : on affiche la durée complète du segment.
+    setText(hudTime, trial.segments[segmentIndex].durationS.toFixed(1));
     if (remaining <= 0) {
       mode.start(clock);
       setState('running');
@@ -288,9 +422,9 @@ function frame(now: number): void {
   } else if (state === 'running' && mode) {
     clock += dt;
     mode.update(clock, dt);
-    hudTime.textContent = mode.timeLeft(clock).toFixed(1);
-    hudInfo.textContent = mode.hud();
-    if (mode.timeLeft(clock) <= 0) finishSession();
+    setText(hudTime, mode.timeLeft(clock).toFixed(1));
+    setText(hudInfo, mode.hud());
+    if (mode.timeLeft(clock) <= 0) endSegment();
   }
 
   engine.render();

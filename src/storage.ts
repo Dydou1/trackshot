@@ -1,4 +1,6 @@
 import type { ModeId } from './modes/types';
+
+export type HistoryMode = ModeId | 'finder';
 import type { Verdict } from './analysis/diagnosis';
 
 export interface Settings {
@@ -10,7 +12,7 @@ export interface Settings {
 
 export interface HistoryEntry {
   date: string;
-  mode: ModeId;
+  mode: HistoryMode;
   score: number;
   cm360: number;
   verdict: Verdict;
@@ -43,7 +45,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const positive = (v: unknown, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback;
 
-const MODES: readonly string[] = ['flick', 'tracking'];
+const MODES: readonly string[] = ['flick', 'precision', 'tracking', 'finder'];
 const VERDICTS: readonly string[] = ['high', 'low', 'balanced', 'unknown'];
 
 /** Le localStorage est modifiable par l'utilisateur : on valide chaque champ. */

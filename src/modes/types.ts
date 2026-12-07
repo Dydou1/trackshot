@@ -1,6 +1,12 @@
 import type { Diagnosis } from '../analysis/diagnosis';
 
-export type ModeId = 'flick' | 'tracking';
+export type ModeId = 'flick' | 'precision' | 'tracking';
+
+export const MODE_NAMES: Record<ModeId, string> = {
+  flick: 'Flick',
+  precision: 'Micro-précision',
+  tracking: 'Tracking',
+};
 export type ShotResult = 'hit' | 'miss' | null;
 
 export interface Metric {

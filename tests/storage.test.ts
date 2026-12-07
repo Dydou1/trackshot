@@ -34,6 +34,13 @@ describe('stockage local (données non fiables)', () => {
     expect(loadHistory()).toEqual([ok]);
   });
 
+  it("l'historique accepte les nouveaux modes (micro-précision, assistant)", () => {
+    const base = { date: '2026-12-07T10:00:00.000Z', score: 0, cm360: 40, verdict: 'balanced' };
+    const entries = [{ ...base, mode: 'precision' }, { ...base, mode: 'finder' }];
+    store.set('trackshot.history', JSON.stringify(entries));
+    expect(loadHistory()).toEqual(entries);
+  });
+
   it("historique qui n'est pas un tableau → vide", () => {
     store.set('trackshot.history', JSON.stringify({ a: 1 }));
     expect(loadHistory()).toEqual([]);
