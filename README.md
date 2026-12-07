@@ -2,22 +2,26 @@
 
 Test your mouse sensitivity with tracking, flicking and precision drills, right in your browser.
 
-Trackshot est une application web 3D qui t'aide à **tester ta sensibilité souris** et à **trouver celle qui te convient**, puis à la reporter dans tes jeux (Valorant, Fortnite, Call of Duty, Battlefield 6, CS2, Apex, Overwatch 2).
+**Live demo: https://dydou1.github.io/trackshot/**
 
-## Fonctionnement
+Trackshot is a 3D web app that helps you **test your mouse sensitivity**, **find the one that suits you**, and carry it over to your games (Valorant, Fortnite, Call of Duty, Battlefield 6, CS2, Apex Legends, Overwatch 2).
 
-1. Tu indiques ton jeu, ta sensibilité et ton DPI. L'app calcule ton **cm/360** (les centimètres de tapis nécessaires pour faire un tour complet), la mesure qui permet de comparer tous les jeux.
-2. Tu lances un exercice de 30 secondes dans une scène 3D qui reproduit exactement ce cm/360 :
-   - **Flick** : des cibles apparaissent, il faut les toucher au plus vite. L'app analyse chaque geste pour savoir si tu **dépasses** la cible (sensibilité trop haute ?) ou si tu **t'arrêtes avant** (sensibilité trop basse ?).
-   - **Tracking** : il faut garder le viseur sur une cible mobile. L'app mesure si tu es plutôt **en avance** ou **en retard** sur elle.
-3. Tu obtiens un score, des statistiques et une **suggestion d'ajustement** (environ ±10 %) que tu peux tester en un clic.
+> The app interface is currently in French.
 
-> 💡 Pour des mesures fiables, utilise **Chrome ou Edge** : ils fournissent le mouvement brut de la souris, sans l'accélération de Windows.
-> Sur les autres navigateurs, désactive « Améliorer la précision du pointeur » dans Windows.
+## How it works
 
-## Développement
+1. Enter your game, sensitivity and DPI. The app computes your **cm/360** (the distance of mouse travel needed for a full 360° turn), the universal measure used to compare sensitivity across games.
+2. Start a 30-second drill in a 3D scene that reproduces that exact cm/360:
+   - **Flick**: targets pop up and you hit them as fast as possible. Each movement is analysed to tell whether you **overshoot** the target (sensitivity too high?) or **stop short** of it (sensitivity too low?).
+   - **Tracking**: keep your crosshair on a moving target. The app measures whether you tend to be **ahead of** or **behind** it.
+3. You get a score, detailed stats and an **adjustment suggestion** (about ±10 %) that you can try in one click.
 
-Prérequis : Node.js 20 ou plus récent.
+> 💡 For reliable measurements, use **Chrome or Edge**: they provide raw mouse input, without Windows pointer acceleration.
+> On other browsers, turn off "Enhance pointer precision" in Windows.
+
+## Development
+
+Requirements: Node.js 20 or later.
 
 ```bash
 npm install
@@ -27,45 +31,45 @@ npm install
 npm run dev
 ```
 
-| Commande | Rôle |
+| Command | Purpose |
 |---|---|
-| `npm run dev` | Serveur de développement avec rechargement à chaud |
-| `npm test` | Tests unitaires (calculs de sensibilité, analyse des gestes) |
-| `npm run build` | Vérification des types + génération du site dans `dist/` |
-| `npm run preview` | Sert localement le contenu de `dist/` |
-| `npm run lint` | ESLint, avec des règles de sécurité (pas d'`innerHTML`, pas d'`eval`…) |
-| `npm run check` | Toutes les vérifications d'un coup (lint, types, tests, build, audit des dépendances) |
+| `npm run dev` | Development server with hot reload |
+| `npm test` | Unit tests (sensitivity maths, movement analysis) |
+| `npm run build` | Type check + production build into `dist/` |
+| `npm run preview` | Serve the `dist/` folder locally |
+| `npm run lint` | ESLint, including security rules (no `innerHTML`, no `eval`…) |
+| `npm run check` | Every check at once (lint, types, tests, build, dependency audit) |
 
-### Organisation du code
+### Project structure
 
 ```
 src/
-├── main.ts            # Contrôleur : écrans, déroulé d'une session
-├── sens.ts            # Formules cm/360 ⇄ sensibilité
-├── games.ts           # Jeux pris en charge et conversions
-├── engine/engine.ts   # Scène Three.js, caméra FPS, verrouillage souris
-├── modes/             # Exercices (flick, tracking)
-└── analysis/          # Analyse des gestes et diagnostic
+├── main.ts            # Controller: screens and session flow
+├── sens.ts            # cm/360 ⇄ sensitivity formulas
+├── games.ts           # Supported games and conversions
+├── engine/engine.ts   # Three.js scene, FPS camera, pointer lock
+├── modes/             # Drills (flick, tracking)
+└── analysis/          # Movement analysis and diagnosis
 ```
 
 ## CI/CD
 
-| Workflow | Déclencheur | Rôle |
+| Workflow | Trigger | Purpose |
 |---|---|---|
-| **CI** (`ci.yml`) | push sur `dev`, pull request | Lint, types, tests, build, audit des dépendances et de leurs signatures |
-| **CD** (`deploy.yml`) | push sur `main` | Relance la CI, puis publie le site sur GitHub Pages |
-| **CodeQL** (`codeql.yml`) | push, pull request, chaque lundi | Analyse de sécurité du code et des workflows (onglet *Security*) |
-| **Dependabot** (`dependabot.yml`) | chaque semaine | Propose les mises à jour des dépendances et des actions sur `dev` |
+| **CI** (`ci.yml`) | push to `dev`, pull requests | Lint, types, tests, build, dependency audit and package signature verification |
+| **CD** (`deploy.yml`) | push to `main` | Re-runs the CI, then publishes the site to GitHub Pages |
+| **CodeQL** (`codeql.yml`) | push, pull requests, every Monday | Security analysis of the code and workflows (*Security* tab) |
+| **Dependabot** (`dependabot.yml`) | weekly | Proposes dependency and action updates on `dev` |
 
-Flux de travail : on développe sur `dev` (la CI vérifie chaque push), puis une pull request `dev` → `main` déclenche la mise en ligne.
+Workflow: development happens on `dev` (every push is checked by the CI), then a pull request from `dev` to `main` triggers the deployment.
 
-### Activer GitHub Pages (une seule fois)
+### Enabling GitHub Pages (one-time setup)
 
-Dans le dépôt GitHub : **Settings → Pages → Build and deployment → Source : GitHub Actions**.
-Le site est ensuite disponible à l'adresse `https://dydou1.github.io/trackshot/`.
+In the GitHub repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+The site is then available at `https://dydou1.github.io/trackshot/`.
 
-## Sécurité
+## Security
 
-- Aucune requête réseau, aucun compte, aucune donnée envoyée : tout reste dans le navigateur (`localStorage`).
-- Politique de sécurité du contenu (CSP) stricte : seules les ressources du site sont autorisées.
-- Les données relues depuis le `localStorage` sont validées avant utilisation.
+- No network requests, no account, no data sent anywhere: everything stays in the browser (`localStorage`).
+- Strict Content Security Policy: only the site's own resources are allowed.
+- Data read back from `localStorage` is validated before use.
