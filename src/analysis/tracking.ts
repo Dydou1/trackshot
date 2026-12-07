@@ -1,4 +1,4 @@
-import { angleBetween } from '../math';
+import { angleBetween, wrapDeg } from '../math';
 
 /**
  * Analyse du tracking (suivi d'une cible mobile).
@@ -40,7 +40,7 @@ export class TrackingAnalyzer {
     if (on) {
       this.onTarget += dt;
     } else if (sinceDirectionChange >= REACTION_GRACE_S && (velAz || velEl)) {
-      const along = (aimAz - targetAz) * velAz + (aimEl - targetEl) * velEl;
+      const along = wrapDeg(aimAz - targetAz) * velAz + (aimEl - targetEl) * velEl;
       if (along > 0) this.ahead += dt;
       else this.behind += dt;
     }

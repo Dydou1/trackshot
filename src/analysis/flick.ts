@@ -8,6 +8,8 @@
  *   - avant d'atteindre la cible → trop court (undershoot)
  *   - dans la cible             → précis
  */
+import { wrapDeg } from '../math';
+
 export type FlickOutcome = 'overshoot' | 'undershoot' | 'precise';
 
 export interface FlickRecord {
@@ -48,7 +50,7 @@ export class FlickAnalyzer {
     targetRadiusDeg: number,
     private readonly startT: number,
   ) {
-    const dAz = targetAz - startAz;
+    const dAz = wrapDeg(targetAz - startAz);
     const dEl = targetEl - startEl;
     this.distance = Math.hypot(dAz, dEl) || 1e-6;
     this.dirAz = dAz / this.distance;
@@ -63,7 +65,7 @@ export class FlickAnalyzer {
   sample(t: number, az: number, el: number): void {
     const dt = t - this.lastT;
     if (dt <= 0) return;
-    const instant = Math.hypot(az - this.lastAz, el - this.lastEl) / dt;
+    const instant = Math.hypot(wrapDeg(az - this.lastAz), el - this.lastEl) / dt;
     const alpha = 1 - Math.exp(-dt / SMOOTH_TAU);
     this.speed += (instant - this.speed) * alpha;
     this.lastT = t;
@@ -104,7 +106,7 @@ export class FlickAnalyzer {
 
   /** Progression le long de l'axe départ → cible (1 = centre de la cible). */
   private progress(az: number, el: number): number {
-    return ((az - this.startAz) * this.dirAz + (el - this.startEl) * this.dirEl) / this.distance;
+    return (wrapDeg(az - this.startAz) * this.dirAz + (el - this.startEl) * this.dirEl) / this.distance;
   }
 
   private classify(az: number, el: number): FlickOutcome {

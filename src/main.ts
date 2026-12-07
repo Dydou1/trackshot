@@ -37,7 +37,7 @@ const fovInput = $<HTMLInputElement>('fov');
 // ---------------------------------------------------------------- état
 const engine = new Engine(canvas);
 const sfx = new Sfx();
-let settings: Settings = loadSettings();
+const settings: Settings = loadSettings();
 let state: State = 'menu';
 let pausedFrom: 'countdown' | 'running' = 'running';
 let modeId: ModeId = 'flick';
@@ -72,6 +72,7 @@ function initMenu(): void {
   dpiInput.value = String(settings.dpi);
   fovInput.value = String(settings.fov);
 
+  $('settings').addEventListener('submit', (e) => e.preventDefault());
   gameSelect.addEventListener('change', () => {
     // On garde le même cm/360 en changeant de jeu de référence.
     const cm360 = currentCm360();

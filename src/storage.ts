@@ -39,17 +39,48 @@ function write(key: string, value: unknown): void {
   }
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const positive = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback;
+
+const MODES: readonly string[] = ['flick', 'tracking'];
+const VERDICTS: readonly string[] = ['high', 'low', 'balanced', 'unknown'];
+
+/** Le localStorage est modifiable par l'utilisateur : on valide chaque champ. */
 export function loadSettings(): Settings {
-  return { ...DEFAULT_SETTINGS, ...read<Partial<Settings>>(SETTINGS_KEY, {}) };
+  const raw = read<unknown>(SETTINGS_KEY, {});
+  const o = isObject(raw) ? raw : {};
+  return {
+    gameId: typeof o.gameId === 'string' ? o.gameId : DEFAULT_SETTINGS.gameId,
+    value: positive(o.value, DEFAULT_SETTINGS.value),
+    dpi: positive(o.dpi, DEFAULT_SETTINGS.dpi),
+    fov: positive(o.fov, DEFAULT_SETTINGS.fov),
+  };
 }
 
 export function saveSettings(s: Settings): void {
   write(SETTINGS_KEY, s);
 }
 
+function isHistoryEntry(e: unknown): e is HistoryEntry {
+  return (
+    isObject(e) &&
+    typeof e.date === 'string' &&
+    !Number.isNaN(Date.parse(e.date)) &&
+    typeof e.mode === 'string' &&
+    MODES.includes(e.mode) &&
+    typeof e.score === 'number' &&
+    Number.isFinite(e.score) &&
+    typeof e.cm360 === 'number' &&
+    Number.isFinite(e.cm360) &&
+    typeof e.verdict === 'string' &&
+    VERDICTS.includes(e.verdict)
+  );
+}
+
 export function loadHistory(): HistoryEntry[] {
   const h = read<unknown>(HISTORY_KEY, []);
-  return Array.isArray(h) ? (h as HistoryEntry[]) : [];
+  return Array.isArray(h) ? h.filter(isHistoryEntry).slice(0, HISTORY_MAX) : [];
 }
 
 export function pushHistory(entry: HistoryEntry): void {

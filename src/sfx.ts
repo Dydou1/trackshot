@@ -4,8 +4,12 @@ export class Sfx {
 
   /** Doit être appelé pendant un geste utilisateur (clic). */
   unlock(): void {
-    this.ctx ??= new AudioContext();
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    try {
+      this.ctx ??= new AudioContext();
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+    } catch {
+      this.ctx = undefined; // pas de son, mais l'app continue de fonctionner
+    }
   }
 
   hit(): void {
