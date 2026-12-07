@@ -1,6 +1,11 @@
 import { test, expect, advance, clickToLock, isLocked, playUntilVisible } from './fixtures';
 
+// Petit écran : le rendu WebGL logiciel (SwiftShader) coûte moins cher.
+test.use({ viewport: { width: 640, height: 400 } });
+
 test.describe('Exercices', () => {
+  test.describe.configure({ timeout: 4 * 60_000 });
+
   test('une session de flick complète enregistre un résultat', async ({ page }) => {
     await page.goto('./');
     await page.click('button[data-mode="flick"]');

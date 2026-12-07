@@ -38,6 +38,7 @@ export const isLocked = (page: Page) => page.evaluate(() => !!document.pointerLo
 /**
  * Clique sur `selector` (ou au centre de l'écran) jusqu'à obtenir le verrouillage.
  * Chromium refuse un nouveau verrouillage juste après une libération : on réessaie.
+ * En cas d'échec, le message affiché par l'application figure dans l'erreur.
  */
 export async function clickToLock(page: Page, selector?: string): Promise<void> {
   await expect(async () => {
@@ -46,8 +47,13 @@ export async function clickToLock(page: Page, selector?: string): Promise<void> 
       const vp = page.viewportSize() ?? { width: 1280, height: 800 };
       await page.mouse.click(vp.width / 2, vp.height / 2);
     }
-    await expect.poll(() => isLocked(page), { timeout: 1000 }).toBe(true);
-  }).toPass({ timeout: 10_000 });
+    try {
+      await expect.poll(() => isLocked(page), { timeout: 2000 }).toBe(true);
+    } catch {
+      const shown = await page.locator('#ready-error, #paused-error, #tool-zone .tool-message').allTextContents();
+      throw new Error(`Verrouillage non obtenu. Message de l'application : « ${shown.join(' ').trim() || 'aucun'} »`);
+    }
+  }).toPass({ timeout: 30_000 });
 }
 
 /** Avance le jeu jusqu'à ce que `selector` soit visible, en tirant de temps en temps. */

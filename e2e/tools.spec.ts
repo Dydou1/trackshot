@@ -12,6 +12,9 @@ async function startMeasuring(page: Page, firstStep: string): Promise<void> {
   await page.clock.pauseAt(new Date(Date.now() + 60_000));
 }
 
+// Petit écran : les glissés font tourner beaucoup d'images, le rendu logiciel coûte moins cher.
+test.use({ viewport: { width: 640, height: 400 } });
+
 test.describe('Outils matériels', () => {
   test('mesure le DPI réel et propose de l’adopter', async ({ page }) => {
     await page.goto('./');

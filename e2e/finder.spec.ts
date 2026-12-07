@@ -1,10 +1,10 @@
 import { test, expect, clickToLock, playUntilVisible } from './fixtures';
 
 // Petit écran : le rendu logiciel (SwiftShader) est plus rapide.
-test.use({ viewport: { width: 800, height: 600 } });
+test.use({ viewport: { width: 640, height: 400 } });
 
 test('l’assistant de sensibilité va jusqu’à une recommandation', async ({ page }) => {
-  test.setTimeout(8 * 60_000);
+  test.setTimeout(20 * 60_000);
   await page.goto('./');
   await page.click('button[data-mode="finder"]');
   await clickToLock(page);
