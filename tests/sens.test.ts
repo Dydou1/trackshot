@@ -66,3 +66,14 @@ describe('préréglages de FOV', () => {
     expect(Math.round(hfov169)).toBe(getGame('apex').fov);
   });
 });
+
+describe('graphiques : graduation « ronde »', () => {
+  it('arrondit vers le haut à 1, 2, 2,5, 5 × 10ⁿ', async () => {
+    const { niceCeil } = await import('../src/ui/line-chart');
+    expect(niceCeil(87)).toBe(100);
+    expect(niceCeil(230)).toBe(250);
+    expect(niceCeil(4100)).toBe(5000);
+    expect(niceCeil(1.7)).toBe(2);
+    expect(niceCeil(0)).toBe(1);
+  });
+});

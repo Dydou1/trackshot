@@ -8,9 +8,11 @@ import { MODE_NAMES, SESSION_DURATION_S, type GameMode, type ModeId, type ModeRe
 import { isPositiveNumber } from './sens';
 import { Sfx } from './sfx';
 import { loadHistory, loadSettings, pushHistory, saveSettings, type HistoryMode, type Settings } from './storage';
-import { renderFinderResults } from './ui/finder-results';
+import { formatGameSens, renderFinderResults } from './ui/finder-results';
+import { initProgressPage, renderProgress } from './ui/progress';
+import { HardwareTools, type ToolKind } from './tools/tools-ui';
 
-type State = 'menu' | 'ready' | 'countdown' | 'running' | 'paused' | 'results' | 'finder-results';
+type State = 'menu' | 'ready' | 'countdown' | 'running' | 'paused' | 'results' | 'finder-results' | 'tool' | 'progress';
 type SessionKind = ModeId | 'finder';
 
 /** Un essai = une sensibilité + un enchaînement d'exercices. */
@@ -39,6 +41,8 @@ const screens = {
   paused: $('paused'),
   results: $('results'),
   finderResults: $('finder-results'),
+  tool: $('tool'),
+  progress: $('progress'),
 };
 const hud = $('hud');
 const hudTime = $('hud-time');
@@ -90,6 +94,8 @@ function setState(next: State): void {
   show(screens.paused, next === 'paused');
   show(screens.results, next === 'results');
   show(screens.finderResults, next === 'finder-results');
+  show(screens.tool, next === 'tool');
+  show(screens.progress, next === 'progress');
   show(hud, next === 'countdown' || next === 'running');
   show(countdownEl, next === 'countdown');
 }
@@ -129,6 +135,10 @@ function initMenu(): void {
   document.querySelectorAll<HTMLButtonElement>('button[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => prepare(btn.dataset.mode as SessionKind));
   });
+  document.querySelectorAll<HTMLButtonElement>('button[data-tool]').forEach((btn) => {
+    btn.addEventListener('click', () => openTool(btn.dataset.tool as ToolKind));
+  });
+  $('open-progress').addEventListener('click', openProgress);
 
   onSettingsChange();
   renderHistory();
@@ -158,8 +168,9 @@ function onSettingsChange(): void {
 
 function renderHistory(): void {
   const entries = loadHistory().slice(0, 8);
-  show($('history-card'), entries.length > 0);
+  show($('history-empty'), entries.length === 0);
   const table = $('history');
+  show(table, entries.length > 0);
   table.replaceChildren(
     h('tr', {}, ['Date', 'Exercice', 'cm/360', 'Score', 'Sensibilité'].map((t) => h('th', { text: t }))),
   );
@@ -291,7 +302,36 @@ function finishFinder(): void {
   renderFinderResults(r, getGame(settings.gameId), settings.dpi);
 }
 
+/** Valeur dans le jeu choisi, avec le nom du jeu (ex. « 0.350 (Valorant) »). */
+function formatSensInGame(cm360: number): string {
+  const game = getGame(settings.gameId);
+  return game.yaw ? `${formatGameSens(game, cm360, settings.dpi)} (${game.name})` : `${cm360.toFixed(1)} cm/360`;
+}
+
+function openTool(kind: ToolKind): void {
+  setState('tool');
+  tools.start(kind);
+}
+
+function openProgress(): void {
+  renderProgress(progressDeps);
+  setState('progress');
+}
+
+/** Après un import : réglages restaurés dans le formulaire et l'historique réaffiché. */
+function applyImportedSettings(imported: Settings): void {
+  Object.assign(settings, imported);
+  gameSelect.value = getGame(settings.gameId).id;
+  settings.gameId = gameSelect.value;
+  valueInput.value = String(settings.value);
+  dpiInput.value = String(settings.dpi);
+  fovInput.value = String(settings.fov);
+  onSettingsChange();
+  renderHistory();
+}
+
 function quitToMenu(): void {
+  tools.close();
   mode?.dispose();
   mode = null;
   finder = null;
@@ -345,6 +385,20 @@ function adoptFinderResult(): void {
   $('finder-adopt-done').textContent =
     'Sensibilité enregistrée dans tes réglages. Pense à la reporter dans ton jeu (valeurs ci-dessus).';
 }
+
+// ---------------------------------------------------------------- écrans annexes
+const tools = new HardwareTools({
+  engine,
+  getDpi: () => settings.dpi,
+  onAdoptDpi: (dpi) => {
+    settings.dpi = dpi;
+    dpiInput.value = String(dpi);
+    onSettingsChange();
+  },
+  onClose: quitToMenu,
+});
+const progressDeps = { formatSens: formatSensInGame, onImported: applyImportedSettings, onClose: quitToMenu };
+initProgressPage(progressDeps);
 
 // ---------------------------------------------------------------- événements
 async function requestLock(errorEl: HTMLElement): Promise<void> {
