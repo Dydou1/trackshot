@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Teste et trouve ta sensibilité souris idéale avec des exercices de flick et de tracking en 3D." />
+    <title>Trackshot · Trouve ta sensibilité idéale</title>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="crosshair" aria-hidden="true"></div>
+
+    <div id="hud" hidden>
+      <span id="hud-time">30.0</span>
+      <span id="hud-info"></span>
+    </div>
+    <div id="countdown" hidden></div>
+
+    <!-- Menu principal -->
+    <section id="menu" class="overlay">
+      <div class="panel">
+        <header class="brand">
+          <h1>Track<span>shot</span></h1>
+          <p>Teste ta sensibilité souris et trouve celle qui te correspond.</p>
+        </header>
+
+        <div class="columns">
+          <form id="settings" class="card" autocomplete="off">
+            <h2>1. Ta configuration</h2>
+            <label>Jeu de référence
+              <select id="game"></select>
+            </label>
+            <label><span id="value-label">Sensibilité</span>
+              <input id="value" type="number" step="any" min="0" required />
+            </label>
+            <label>DPI de ta souris
+              <input id="dpi" type="number" step="50" min="100" max="32000" required />
+            </label>
+            <label>FOV horizontal (confort visuel)
+              <input id="fov" type="number" step="1" min="60" max="140" required />
+            </label>
+            <p id="game-note" class="note"></p>
+            <div class="cm360">
+              <span>Ton cm/360</span>
+              <strong id="cm360">–</strong>
+              <small>centimètres de tapis pour faire un tour complet</small>
+            </div>
+          </form>
+
+          <div class="card">
+            <h2>2. Choisis un exercice</h2>
+            <div class="modes">
+              <button class="mode" data-mode="flick" type="button">
+                <strong>Flick</strong>
+                <span>Touche le plus vite possible les cibles qui apparaissent. Détecte si tu dépasses ou si tu t'arrêtes trop tôt.</span>
+              </button>
+              <button class="mode" data-mode="tracking" type="button">
+                <strong>Tracking</strong>
+                <span>Garde ton viseur sur une cible qui change de direction. Mesure si tu es en avance ou en retard.</span>
+              </button>
+            </div>
+            <p class="note">Sessions de 30 s · <kbd>Échap</kbd> pour mettre en pause.</p>
+
+            <h2>Équivalences dans les jeux</h2>
+            <table id="conversions" class="table"></table>
+          </div>
+        </div>
+
+        <div class="card" id="history-card" hidden>
+          <h2>Dernières sessions</h2>
+          <table id="history" class="table"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Écran « clique pour commencer » (le verrouillage souris exige un clic) -->
+    <section id="ready" class="overlay" hidden>
+      <div class="panel small">
+        <h2 id="ready-title">Prêt ?</h2>
+        <p>Clique n'importe où pour verrouiller la souris et lancer l'exercice.</p>
+        <p class="note" id="ready-error"></p>
+        <button id="ready-back" class="ghost" type="button">Retour</button>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <section id="paused" class="overlay" hidden>
+      <div class="panel small">
+        <h2>Pause</h2>
+        <p>Clique pour reprendre.</p>
+        <p class="note" id="paused-error"></p>
+        <button id="paused-quit" class="ghost" type="button">Abandonner</button>
+      </div>
+    </section>
+
+    <!-- Résultats -->
+    <section id="results" class="overlay" hidden>
+      <div class="panel">
+        <header class="results-head">
+          <h2 id="results-title">Résultats</h2>
+          <div class="score"><span>Score</span><strong id="results-score">0</strong></div>
+        </header>
+        <div id="results-metrics" class="metrics"></div>
+        <div id="results-diagnosis" class="diagnosis"></div>
+        <p class="note" id="results-input"></p>
+        <div class="actions">
+          <button id="results-apply" type="button">Appliquer la suggestion et rejouer</button>
+          <button id="results-retry" class="secondary" type="button">Rejouer</button>
+          <button id="results-menu" class="ghost" type="button">Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
