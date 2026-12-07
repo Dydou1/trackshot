@@ -88,20 +88,56 @@ export class Engine {
    * sur le verrouillage classique.
    */
   async lock(): Promise<void> {
-    const canvas = this.canvas as HTMLCanvasElement & {
-      requestPointerLock(options?: { unadjustedMovement?: boolean }): Promise<void> | void;
-    };
     try {
-      await canvas.requestPointerLock({ unadjustedMovement: true });
+      await this.requestLock({ unadjustedMovement: true });
       this.rawInput = 'userAgentData' in navigator;
     } catch (err) {
       if (err instanceof DOMException && err.name === 'NotSupportedError') {
-        await canvas.requestPointerLock();
+        await this.requestLock();
         this.rawInput = false;
       } else {
         throw err;
       }
     }
+  }
+
+  /**
+   * Enveloppe requestPointerLock dans une Promise fiable.
+   * - Navigateurs récents : la méthode renvoie une Promise, on s'y fie
+   *   exclusivement (écouter aussi « pointerlockerror » capterait l'erreur
+   *   d'une tentative précédente et ferait échouer celle-ci à tort).
+   * - Anciens navigateurs : rien n'est renvoyé, le résultat n'arrive que par
+   *   les événements « pointerlockchange » / « pointerlockerror ».
+   */
+  private requestLock(options?: { unadjustedMovement?: boolean }): Promise<void> {
+    const canvas = this.canvas as HTMLCanvasElement & {
+      requestPointerLock(options?: { unadjustedMovement?: boolean }): Promise<void> | undefined;
+    };
+    let result: Promise<void> | undefined;
+    try {
+      result = canvas.requestPointerLock(options);
+    } catch (err) {
+      return Promise.reject(err instanceof Error ? err : new Error(String(err)));
+    }
+    if (result instanceof Promise) return result;
+
+    return new Promise<void>((resolve, reject) => {
+      const cleanup = () => {
+        document.removeEventListener('pointerlockchange', onChange);
+        document.removeEventListener('pointerlockerror', onError);
+      };
+      const onChange = () => {
+        if (!this.isLocked) return;
+        cleanup();
+        resolve();
+      };
+      const onError = () => {
+        cleanup();
+        reject(new DOMException('Verrouillage de la souris refusé', 'SecurityError'));
+      };
+      document.addEventListener('pointerlockchange', onChange);
+      document.addEventListener('pointerlockerror', onError);
+    });
   }
 
   unlock(): void {

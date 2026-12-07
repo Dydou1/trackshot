@@ -33,6 +33,8 @@ npm run dev
 | `npm test` | Tests unitaires (calculs de sensibilité, analyse des gestes) |
 | `npm run build` | Vérification des types + génération du site dans `dist/` |
 | `npm run preview` | Sert localement le contenu de `dist/` |
+| `npm run lint` | ESLint, avec des règles de sécurité (pas d'`innerHTML`, pas d'`eval`…) |
+| `npm run check` | Toutes les vérifications d'un coup (lint, types, tests, build, audit des dépendances) |
 
 ### Organisation du code
 
@@ -46,10 +48,24 @@ src/
 └── analysis/          # Analyse des gestes et diagnostic
 ```
 
-## Déploiement (GitHub Pages)
+## CI/CD
 
-Le workflow `.github/workflows/deploy.yml` construit et publie le site automatiquement à chaque push sur `main`.
+| Workflow | Déclencheur | Rôle |
+|---|---|---|
+| **CI** (`ci.yml`) | push sur `dev`, pull request | Lint, types, tests, build, audit des dépendances et de leurs signatures |
+| **CD** (`deploy.yml`) | push sur `main` | Relance la CI, puis publie le site sur GitHub Pages |
+| **CodeQL** (`codeql.yml`) | push, pull request, chaque lundi | Analyse de sécurité du code et des workflows (onglet *Security*) |
+| **Dependabot** (`dependabot.yml`) | chaque semaine | Propose les mises à jour des dépendances et des actions sur `dev` |
 
-À faire **une seule fois** : dans le dépôt GitHub, ouvrir **Settings → Pages** et choisir **Source : GitHub Actions**.
+Flux de travail : on développe sur `dev` (la CI vérifie chaque push), puis une pull request `dev` → `main` déclenche la mise en ligne.
 
-Le site est ensuite disponible à l'adresse `https://<utilisateur>.github.io/trackshot/`.
+### Activer GitHub Pages (une seule fois)
+
+Dans le dépôt GitHub : **Settings → Pages → Build and deployment → Source : GitHub Actions**.
+Le site est ensuite disponible à l'adresse `https://dydou1.github.io/trackshot/`.
+
+## Sécurité
+
+- Aucune requête réseau, aucun compte, aucune donnée envoyée : tout reste dans le navigateur (`localStorage`).
+- Politique de sécurité du contenu (CSP) stricte : seules les ressources du site sont autorisées.
+- Les données relues depuis le `localStorage` sont validées avant utilisation.

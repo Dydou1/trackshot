@@ -98,3 +98,21 @@ describe('diagnostics', () => {
     expect(a.summary().onTargetRate).toBe(1);
   });
 });
+
+describe('passage de l’azimut par ±180°', () => {
+  it('un flick précis de 170° à -170° (20° vers la droite) est bien analysé', () => {
+    const a = new FlickAnalyzer(170, 0, -170, 0, 1.5, 0);
+    let t = 0;
+    for (let i = 1; i <= 30; i++) {
+      t += 1 / 144;
+      const u = i / 30;
+      const s = u * u * (3 - 2 * u);
+      const az = 170 + 20 * s; // dépasse 180 puis revient à -180…
+      a.sample(t, az >= 180 ? az - 360 : az, 0);
+    }
+    for (let i = 0; i < 15; i++) a.sample((t += 1 / 144), -170, 0);
+    const r = a.finish(t, -170, 0);
+    expect(r.distanceDeg).toBeCloseTo(20, 5);
+    expect(r.outcome).toBe('precise');
+  });
+});
