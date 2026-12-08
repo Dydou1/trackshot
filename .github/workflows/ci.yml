@@ -54,3 +54,28 @@ jobs:
         run: npm run audit:deps
       - name: Signatures et provenance des paquets
         run: npm audit signatures
+
+  e2e:
+    name: Tests de bout en bout (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Installation de Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Tests E2E (menu, exercices, assistant, outils, progression)
+        run: npm run test:e2e
+      - name: Rapport en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

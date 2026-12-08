@@ -29,7 +29,7 @@ Avant chaque commit, sans attendre qu'on le demande :
    - nouvelle dépendance : justifiée, maintenue, sans vulnérabilité (`npm audit`) ;
    - aucun secret dans le code ni dans les workflows ;
    - workflows GitHub Actions : permissions minimales, par job.
-4. **Vérification en navigateur** (Playwright) quand l'interface ou le moteur change : aucune erreur console ni violation CSP.
+4. **Vérification en navigateur** quand l'interface ou le moteur change : `npm run test:e2e` (Playwright) doit passer, et tout nouvel écran ou parcours a son test dans `e2e/`. Les tests échouent sur toute erreur console ou violation CSP.
 5. **Compte rendu** dans la réponse à l'utilisateur : un tableau `Gravité | Problème | Correction` (ou « rien à signaler »), et un résumé dans le message de commit. Corriger tout problème critique ou élevé avant de committer.
 
 ## Commandes
@@ -39,5 +39,6 @@ Avant chaque commit, sans attendre qu'on le demande :
 | `npm run dev` | Serveur de développement |
 | `npm run check` | Toutes les vérifications (à lancer avant chaque commit) |
 | `npm run lint` / `npm run typecheck` / `npm test` / `npm run build` | Vérifications individuelles |
+| `npm run test:e2e` | Tests de bout en bout Playwright (build + Chromium). Dans le conteneur cloud : `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run test:e2e` |
 
 TypeScript est volontairement en 6.0 : `typescript-eslint` ne prend pas encore en charge TypeScript 7.

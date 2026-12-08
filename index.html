@@ -10,6 +10,7 @@
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="description" content="Teste et trouve ta sensibilité souris idéale avec des exercices de flick et de tracking en 3D." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Trackshot · Trouve ta sensibilité idéale</title>
   </head>
   <body>
@@ -85,8 +86,26 @@
           </div>
         </div>
 
-        <div class="card" id="history-card" hidden>
-          <h2>Dernières sessions</h2>
+        <div class="card">
+          <h2>3. Vérifie ton matériel</h2>
+          <div class="modes two">
+            <button class="mode" data-tool="dpi" type="button">
+              <strong>DPI réel</strong>
+              <span>Mesure le vrai DPI de ta souris avec une règle (1 minute). Un DPI faux fausse tous les calculs.</span>
+            </button>
+            <button class="mode" data-tool="accel" type="button">
+              <strong>Accélération</strong>
+              <span>Vérifie qu'aucune accélération ne déforme tes mouvements (1 minute).</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card" id="history-card">
+          <div class="card-head">
+            <h2>Tes sessions</h2>
+            <button id="open-progress" class="secondary" type="button">Voir ma progression</button>
+          </div>
+          <p class="note" id="history-empty">Aucune session pour l'instant. Tu peux aussi importer un export depuis la page Progression.</p>
           <table id="history" class="table"></table>
         </div>
       </div>
@@ -127,6 +146,55 @@
           <button id="results-apply" type="button">Appliquer la suggestion et rejouer</button>
           <button id="results-retry" class="secondary" type="button">Rejouer</button>
           <button id="results-menu" class="ghost" type="button">Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Outils matériels (DPI réel, accélération) -->
+    <section id="tool" class="overlay" hidden>
+      <div class="panel tool-panel">
+        <h2 id="tool-title"></h2>
+        <div class="card">
+          <ol id="tool-instructions" class="steps"></ol>
+          <label id="tool-distance-label">Distance entre tes deux repères (cm)
+            <input id="tool-distance" type="number" min="3" max="40" step="0.5" value="10" />
+          </label>
+        </div>
+        <div id="tool-zone" class="tool-zone" role="button" tabindex="0"></div>
+        <ul id="tool-progress" class="tool-progress"></ul>
+        <div id="tool-result" class="diagnosis" hidden></div>
+        <div class="actions">
+          <button id="tool-adopt" type="button" hidden></button>
+          <button id="tool-restart" class="secondary" type="button">Recommencer</button>
+          <button id="tool-close" class="ghost" type="button">Retour au menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Progression -->
+    <section id="progress" class="overlay" hidden>
+      <div class="panel">
+        <div class="card-head">
+          <h2 class="page-title">Ta progression</h2>
+          <button id="progress-close" class="ghost" type="button">Retour au menu</button>
+        </div>
+        <div id="progress-tiles" class="metrics"></div>
+        <div id="progress-charts" class="charts-grid"></div>
+        <div class="card">
+          <details>
+            <summary id="progress-table-count">Voir toutes les sessions</summary>
+            <table id="progress-table" class="table"></table>
+          </details>
+        </div>
+        <div class="card">
+          <h2>Sauvegarder ou transférer tes données</h2>
+          <p class="note">Tes données restent dans ce navigateur. Exporte-les dans un fichier pour les retrouver ailleurs : l'import fusionne l'historique et restaure tes réglages.</p>
+          <div class="actions">
+            <button id="progress-export" type="button">Exporter mes données (JSON)</button>
+            <button id="progress-import" class="secondary" type="button">Importer un fichier</button>
+            <input id="progress-file" type="file" accept="application/json,.json" hidden />
+          </div>
+          <div id="progress-message" class="diagnosis" role="status" hidden></div>
         </div>
       </div>
     </section>
